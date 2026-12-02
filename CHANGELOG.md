@@ -2,6 +2,13 @@
 
 Versionamento semântico: depois da entrega, cada versão só acrescenta e corrige, sem quebrar nada para quem já usa (atualiza recarregando a extensão e mantém as configurações), por isso são versões menores.
 
+## v1.3.1 · 02/12/2026
+
+- **Correção: limite de consultas do GitHub.** Quando o GitHub pede uma pausa, a ponte para na hora em vez de insistir; a extensão espera de 5 a 30 minutos antes de perguntar de novo e o painel mostra a última leitura completa, com o horário, em vez do erro em inglês.
+- **Menos consultas:** semanas passadas ficam guardadas por 12 horas (a atual, 10 minutos), e a mesma semana pedida duas vezes ao mesmo tempo vira uma consulta só.
+
+Para atualizar: em `chrome://extensions`, recarregue a extensão. A ponte não precisa ser reinstalada.
+
 ## v1.3.0 · 08/11/2026
 
 - **Correção:** "Salvar justificativa" não gravava em dia lançado e ainda não enviado (lia o campo vazio do Ajustar e respondia "Escreva a justificativa.").

@@ -16,7 +16,7 @@ FUNDO = (236, 240, 244)
 AZUL = (29, 52, 70)
 DESTAQUE = (31, 111, 209)
 FONTES = Path("C:/Windows/Fonts")
-RODAPE = "Hackathon Ideen 2026 · Desafio 3 · v1.3.0 · dados fictícios"
+RODAPE = "Hackathon Ideen 2026 · Desafio 3 · v1.3.1 · dados fictícios"
 
 
 def fonte(nome, tamanho):

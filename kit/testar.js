@@ -6,11 +6,10 @@ const Regras = require('../extensao/lib/regras.js');
 require('../extensao/lib/psoffice.js');
 const { serializar, codificar1252, atributos } = globalThis.PSOffice._interno;
 
-let ok = 0;
+// Os testes rodam em ordem, um por vez (alguns são assíncronos).
+const testes = [];
 function teste(nome, fn) {
-  fn();
-  ok++;
-  console.log(`ok - ${nome}`);
+  testes.push([nome, fn]);
 }
 
 teste('dias úteis ignoram fim de semana e feriado', () => {
@@ -296,4 +295,126 @@ teste('atributos com JSON entre aspas simples', () => {
   assert.ok('readonly' in a);
 });
 
-console.log(`\n${ok} testes passaram.`);
+// ---------- limite de consultas do GitHub ----------
+
+const LIMITE = 'gh: You have exceeded a secondary rate limit. Please wait a few minutes before you try again. (HTTP 403)';
+
+teste('ponte para na primeira recusa do GitHub, sem insistir nas outras consultas', async () => {
+  require('../extensao/lib/github.js');
+  const pedidos = [];
+  const recusaNa = (n) => async (caminho) => {
+    pedidos.push(caminho);
+    if (pedidos.length === n) throw new Error(LIMITE);
+    return caminho.startsWith('/search') ? { items: [] } : [];
+  };
+  let r = await globalThis.GitHub.evidencias({ chamar: recusaNa(1), login: 'eu', inicio: '2026-11-29', fim: '2026-12-05' });
+  assert.deepStrictEqual([pedidos.length, r.limitado, r.avisos], [1, true, []]);
+  pedidos.length = 0;
+  // Recusa nos eventos: a busca de commits nem é tentada.
+  r = await globalThis.GitHub.evidencias({ chamar: recusaNa(2), login: 'eu', inicio: '2026-11-29', fim: '2026-12-05' });
+  assert.deepStrictEqual([pedidos.length, r.limitado], [2, true]);
+  assert.ok(!pedidos.some((p) => p.startsWith('/search/commits')));
+});
+
+// Chrome falso: armazenamento em memória e a ponte respondendo o que o teste mandar.
+function chromeFalso() {
+  const dados = {};
+  const pedidos = [];
+  const respostas = [];
+  globalThis.chrome = {
+    storage: {
+      local: {
+        get: async (k) => (k === null ? Object.assign({}, dados) : Object.fromEntries([].concat(k).map((x) => [x, dados[x]]))),
+        set: async (o) => Object.assign(dados, o),
+        remove: async (ks) => [].concat(ks).forEach((k) => delete dados[k]),
+      },
+    },
+    runtime: {
+      lastError: null,
+      sendNativeMessage(_host, msg, cb) {
+        pedidos.push(msg);
+        const dadosPonte = respostas.shift();
+        setTimeout(() => cb({ ok: true, dados: dadosPonte }), 5);
+      },
+    },
+  };
+  return { dados, pedidos, respostas };
+}
+
+teste('evidências: cache por semana, pausa crescente quando o GitHub recusa e a última leitura completa preservada', async () => {
+  const { dados, pedidos, respostas } = chromeFalso();
+  require('../extensao/lib/assistente.js');
+  const A = globalThis.Assistente;
+  const agoraReal = Date.now;
+  const t0 = Date.parse('2026-12-02T14:00:00-03:00');
+  const em = (min) => (Date.now = () => t0 + min * 60 * 1000);
+  const item = (dia, texto) => ({ ts: `${dia}T10:00:00-03:00`, fonte: 'commit', repo: 'org/api', texto });
+  const textos = (r) => Object.values(r.porDia).flat().map((i) => i.texto).sort();
+  try {
+    // Semana atual: lê, e por 10 min usa o que guardou.
+    em(0);
+    respostas.push({ porDia: { '2026-12-01': [item('2026-12-01', 'ABC-1')] }, avisos: [], login: 'eu' });
+    assert.deepStrictEqual(textos(await A.evidencias({}, '2026-11-29', '2026-12-05')), ['ABC-1']);
+    em(5);
+    await A.evidencias({}, '2026-11-29', '2026-12-05');
+    assert.strictEqual(pedidos.length, 1);
+
+    // GitHub recusa: junta o que veio com o guardado, avisa e pausa 5 min.
+    em(11);
+    respostas.push({ porDia: { '2026-12-02': [item('2026-12-02', 'ABC-2')] }, avisos: [], login: 'eu', limitado: true });
+    let r = await A.evidencias({}, '2026-11-29', '2026-12-05');
+    assert.deepStrictEqual(textos(r), ['ABC-1', 'ABC-2']);
+    assert.match(r.avisos[0], /pausa.*lidas às 14:00.*depois das 14:16/);
+    assert.deepStrictEqual([pedidos.length, dados.pausaGithub.nivel], [2, 1]);
+
+    // Durante a pausa, nem pergunta à ponte.
+    em(13);
+    r = await A.evidencias({}, '2026-11-29', '2026-12-05');
+    assert.deepStrictEqual([pedidos.length, textos(r)], [2, ['ABC-1']]);
+    assert.match(r.avisos[0], /depois das 14:16/);
+
+    // Nova recusa: a pausa dobra.
+    em(17);
+    respostas.push({ porDia: {}, avisos: [], login: 'eu', limitado: true });
+    r = await A.evidencias({}, '2026-11-29', '2026-12-05');
+    assert.match(r.avisos[0], /depois das 14:27/);
+
+    // Falha comum (não é limite) não troca a leitura completa guardada.
+    em(28);
+    respostas.push({ porDia: {}, avisos: ['gh: Not Found (HTTP 404)'], login: 'eu' });
+    r = await A.evidencias({}, '2026-11-29', '2026-12-05');
+    assert.deepStrictEqual(textos(r), ['ABC-1']);
+    assert.match(r.avisos[1], /Completei com as evidências lidas às 14:00/);
+    assert.strictEqual(dados['evid_2026-11-29_2026-12-05'].em, t0);
+
+    // Leitura completa: volta ao normal.
+    em(29);
+    respostas.push({ porDia: { '2026-12-02': [item('2026-12-02', 'ABC-3')] }, avisos: [], login: 'eu' });
+    r = await A.evidencias({}, '2026-11-29', '2026-12-05');
+    assert.deepStrictEqual([textos(r), dados.pausaGithub.nivel], [['ABC-3'], 0]);
+
+    // Semana passada vale 12 h; duas pedidas ao mesmo tempo viram uma consulta só.
+    respostas.push({ porDia: {}, avisos: [], login: 'eu' });
+    const antes = pedidos.length;
+    await Promise.all([A.evidencias({}, '2026-11-22', '2026-11-28'), A.evidencias({}, '2026-11-22', '2026-11-28')]);
+    em(29 + 3 * 60);
+    await A.evidencias({}, '2026-11-22', '2026-11-28');
+    assert.strictEqual(pedidos.length, antes + 1);
+  } finally {
+    Date.now = agoraReal;
+    delete globalThis.chrome;
+  }
+});
+
+(async () => {
+  let ok = 0;
+  for (const [nome, fn] of testes) {
+    await fn();
+    ok++;
+    console.log(`ok - ${nome}`);
+  }
+  console.log(`\n${ok} testes passaram.`);
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

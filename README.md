@@ -2,7 +2,7 @@
 
 Hackathon Ideen 2026 · Desafio 3 (Automação de controles internos) · controle **1. Horas não lançadas**, resolvido do lado de quem lança.
 
-Versão atual: **v1.3.0**. Entregue no prazo do hackathon: **v1.1.0**. A história das versões está no [CHANGELOG](CHANGELOG.md).
+Versão atual: **v1.3.1**. Entregue no prazo do hackathon: **v1.1.0**. A história das versões está no [CHANGELOG](CHANGELOG.md).
 
 ![Painel do assistente na tela de Horas (dados fictícios)](evidencias/prints/assistente-horas-demo.gif)
 
@@ -55,6 +55,8 @@ flowchart LR
 
 **Sem senha e sem token na extensão.** O PSOffice é acessado com a sessão já aberta no navegador, reproduzindo as mesmas chamadas das telas (`/api/horas/apontamento`, justificativa, seleção de atividades, ausência, envio e cancelamento). O GitHub é lido por uma **ponte local** que usa o `gh` já logado: o token não sai do cofre do sistema e a ponte só aceita `GET` em `/user`, `/users/<você>/events`, `/search/issues` e `/search/commits`. Para o PSOffice vão só links do Jira; títulos de PR/commit do cliente só com opção ligada. Cada gravação é conferida relendo o PSOffice.
 
+**Limite de consultas do GitHub.** A busca do GitHub tem limite por minuto, e a conta do `gh` é a mesma de outras ferramentas da pessoa. Por isso a semana atual fica guardada por 10 minutos e as passadas por 12 horas. Se o GitHub pedir uma pausa, a ponte para na hora, a extensão espera de 5 a 30 minutos antes de perguntar de novo e o painel mostra a última leitura completa, com o horário dela.
+
 ## 3. Como reproduzir
 
 Requer Node 18+. Para o uso real, também Chrome ou Edge e o [GitHub CLI](https://cli.github.com/) logado.
@@ -94,7 +96,7 @@ Hoje a fonte de atividade é o GitHub, o que atende quem desenvolve. Para outros
 
 ## 4. Evidências
 
-O GIF do topo mostra a versão atual (v1.3.0), passo a passo, com **dados fictícios**: é a demonstração `kit/demo/painel.html` (seção 3), com o código real da extensão, mais a página de Opções.
+O GIF do topo mostra a versão atual (v1.3.1), passo a passo, com **dados fictícios**: é a demonstração `kit/demo/painel.html` (seção 3), com o código real da extensão, mais a página de Opções.
 
 | Passo | Tela |
 |---|---|
@@ -117,7 +119,7 @@ python kit/montar-gif.py evidencias/prints/quadros evidencias/prints/assistente-
 O GIF da entrega (v1.1.0), com telas reais do uso entre 04 e 26/10, está em `evidencias/prints/v1.1.0/`. Nome, projeto, conta, repositórios, títulos e chaves do Jira estão **mascarados** por `kit/anonimizar-tela.js`, que não contém dado real: descobre na página o que esconder.
 
 - `evidencias/log-verificacao-kit.txt` e `evidencias/dias_sem_lancamento.csv`: regra do kit **idêntica ao esperado (61 linhas)**; rodar de novo gera o mesmo arquivo.
-- `evidencias/log-testes.txt`: 21 testes passando.
+- `evidencias/log-testes.txt`: 23 testes passando.
 - No PSOffice real (só na conta do autor, com autorização): leitura de semanas, ausências e justificativas; regravação de horas e justificativa conferida; seleção automática das atividades da semana seguinte; envio de uma semana para aprovação. Os formulários de ausência, atividades e envio foram comparados campo a campo com o que o navegador envia.
 
 ## 5. Onde a IA errou
@@ -139,10 +141,11 @@ O GIF da entrega (v1.1.0), com telas reais do uso entre 04 e 26/10, está em `ev
 15. **Numerou a versão refinada como v2.0.0**, sem nenhuma mudança incompatível: atualiza recarregando a extensão e mantém as configurações. Pelo versionamento semântico, é a v1.2.0.
 16. **"Salvar justificativa" lia o campo errado**: o dia lançado e ainda não enviado tem dois campos de texto, o do Ajustar (escondido e vazio) e o da justificativa; o botão pegava o primeiro e respondia "Escreva a justificativa." Pego no uso real, num domingo; agora lê o campo ao lado do botão, e a demonstração confere o que seria gravado.
 17. **Tratou fim de semana como exceção sem ação**: com atividade e sem horas, o painel só mostrava o aviso, e era preciso lançar algo na grade antes de usar o assistente. Agora o fluxo é o mesmo dos dias úteis, com as horas estimadas.
+18. **Não tratava o limite de consultas do GitHub**: quando o GitHub pedia uma pausa, a ponte insistia nas outras consultas (o que alonga o bloqueio), a leitura parcial substituía a última completa e o painel mostrava o erro em inglês. Pego no uso real; agora a ponte para na primeira recusa, a extensão espera antes de tentar de novo e mostra a última leitura completa.
 
 ## Como a IA foi usada
 
-Todo o desenvolvimento foi feito em par com o **Claude Code** (app desktop, aba Code), usando o modelo **Claude Opus 5.5 com esforço Alto**, em uma única sessão: de 23 a 26/10/2026 até a entrega (v1.1.0) e, depois, nos refinamentos até 08/11/2026 (v1.2.0 e v1.3.0).
+Todo o desenvolvimento foi feito em par com o **Claude Code** (app desktop, aba Code), usando o modelo **Claude Opus 5.5 com esforço Alto**, em uma única sessão: de 23 a 26/10/2026 até a entrega (v1.1.0) e, depois, nos refinamentos até 02/12/2026 (v1.2.0 a v1.3.1).
 
 | Etapa | O que a IA fez | O que a pessoa decidiu ou validou |
 |---|---|---|

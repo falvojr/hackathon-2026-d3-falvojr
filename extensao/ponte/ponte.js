@@ -78,6 +78,8 @@ async function tratar(msg, cfg) {
       try {
         const parcial = await conector({ chamar, cfg, inicio: msg.inicio, fim: msg.fim });
         r.avisos.push(...parcial.avisos);
+        // O serviço pediu uma pausa (limite de consultas): a extensão espera antes de perguntar de novo.
+        if (parcial.limitado) r.limitado = true;
         for (const [dia, itens] of Object.entries(parcial.porDia)) {
           // Mensagens do native messaging têm limite de 1 MB: textos longos são cortados.
           for (const it of itens) Object.assign(it, { conector: nome, texto: it.texto.slice(0, 200) });

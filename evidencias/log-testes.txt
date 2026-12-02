@@ -19,5 +19,7 @@ ok - formulário serializado como o navegador (checkbox, select, textarea, botã
 ok - HTML malformado do PSOffice: aspas sobrando e ">" dentro de atributo
 ok - codificação windows-1252 igual à do navegador
 ok - atributos com JSON entre aspas simples
+ok - ponte para na primeira recusa do GitHub, sem insistir nas outras consultas
+ok - evidências: cache por semana, pausa crescente quando o GitHub recusa e a última leitura completa preservada
 
-21 testes passaram.
+23 testes passaram.
